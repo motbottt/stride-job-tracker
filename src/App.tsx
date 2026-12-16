@@ -38,6 +38,8 @@ import {
   Moon,
   Target,
 } from "lucide-react";
+import { parsePosting } from "./posting";
+import { ClipboardPaste, PencilLine } from "lucide-react";
 const roles = [
     "Analytics",
     "BI",
@@ -235,6 +237,23 @@ function Logo({ name }: { name: string }) {
   );
 }
 export default function Page() {
+  const [entry, setEntry] = useState<"paste" | "manual" | "review">("paste");
+  const [posting, setPosting] = useState("");
+  const [detected, setDetected] = useState<string[]>([]);
+  const defaults = {
+    status: "Saved",
+    role: "Analytics",
+    salary: "80000",
+    start: "2027-06-01",
+  };
+  function fillPosting() {
+    if (!posting.trim()) return;
+    const values = parsePosting(posting);
+    setDetected(Object.keys(values).filter((x) => x !== "description"));
+    E({ ...defaults, ...edit, role: values.role || "Other", ...values });
+    setEntry("review");
+  }
+
   const [, tick] = useState(0);
   useEffect(() => {
     const handle = setInterval(() => tick((x) => x + 1), 60000);
@@ -408,8 +427,13 @@ export default function Page() {
     );
   }
   function isIntern(j: Job) {
-    return /\b(interns?|internships?|co[- ]?op|placement student)\b/i.test(
-      [j.title, j.url].join(" ").replace(/_/g, " "),
+    return (
+      /^(?:(?:employment|job|position) type\s*:\s*)?(?:internship|co[- ]?op)\s*$/im.test(
+        j.description || "",
+      ) ||
+      /\b(interns?|internships?|co[- ]?op|placement student)\b/i.test(
+        [j.title, j.url].join(" ").replace(/_/g, " "),
+      )
     );
   }
   const dup = edit && (!demo || edit.id) ? duplicate(edit, jobs) : undefined;
@@ -484,7 +508,14 @@ export default function Page() {
       required: ["company", "title"].includes(key),
     };
     return (
-      <label key={key}>
+      <label
+        key={key}
+        className={
+          !edit?.id && entry === "review" && detected.includes(key)
+            ? "detected"
+            : ""
+        }
+      >
         {label}
         {opts ? (
           <select {...props}>
@@ -655,14 +686,12 @@ export default function Page() {
           <button
             className="primary"
             disabled={!ready}
-            onClick={() =>
-              E({
-                status: "Saved",
-                role: "Analytics",
-                salary: "80000",
-                start: "2027-06-01",
-              })
-            }
+            onClick={() => {
+              setPosting("");
+              setDetected([]);
+              setEntry("paste");
+              E(defaults);
+            }}
           >
             <Plus />
             Add application
@@ -974,7 +1003,11 @@ export default function Page() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (!edit.company.trim() || !edit.title.trim())
+              if (!edit.id && entry === "paste") {
+                fillPosting();
+                return;
+              }
+              if (!edit.company?.trim() || !edit.title.trim())
                 return alert("Enter a company and position");
               save({
                 ...edit,
@@ -1001,121 +1034,205 @@ export default function Page() {
                 <X />
               </button>
             </div>
-            <div className="fields">
-              {field("company", "Company *")}
-              {field("title", "Position *")}
-              {field("url", "Posting URL", "url")}
-              {field("location", "Location")}
-              {(intern || dup) && (
-                <aside>
-                  {intern
-                    ? "Internship or co-op detected. Only full-time roles can be saved."
-                    : "Possible duplicate · " +
-                      dup?.company +
-                      " · " +
-                      dup?.title +
-                      " (" +
-                      dup?.status +
-                      ")"}
-                </aside>
-              )}
-              {field("role", "Role category", "", roles)}
-              {field("status", "Status", "", statuses)}
-              {field("salary", "Expected salary ($/year)")}
-              {field("start", "Start date", "date")}
-              {field("deadline", "Application deadline", "date")}
-              {field("applied", "Applied on", "date")}
-              {field("contact", "Contact name")}
-              {field("info", "Email / phone")}
-              {field("stage", "Interview stage")}
-              {field("follow", "Follow-up date", "date")}
-              {field("action", "Next action")}
-              {field("due", "Action / interview date", "date")}
-              {field("industry", "Industry")}
-              {field("mode", "Work mode", "", [
-                "",
-                "Remote",
-                "Hybrid",
-                "Onsite",
-              ])}
-              {field("priority", "Priority", "", ["", "High", "Medium", "Low"])}
-              {field("bookmark", "Bookmark", "", ["No", "Yes"])}
-              {field("response", "First response", "date")}
-              {field("last", "Last contact", "date")}
-              {field("linkedin", "LinkedIn URL", "url")}
-              {field("referral", "Referral", "", [
-                "",
-                "Requested",
-                "Referred",
-                "Declined",
-              ])}
-              <button
-                type="button"
-                onClick={() =>
-                  E({
-                    ...edit,
-                    follow: new Date(
-                      Date.parse(edit.last || edit.applied || day()) +
-                        prefs.reminder * 86400000,
-                    )
-                      .toISOString()
-                      .slice(0, 10),
-                  })
-                }
-              >
-                Set follow-up +{prefs.reminder} days
-              </button>
-              {edit.linkedin && /^https?:\/\//.test(edit.linkedin) && (
-                <a href={edit.linkedin} target="_blank" rel="noreferrer">
-                  Open LinkedIn
-                </a>
-              )}
-              {field("network", "Conversation notes", "area")}
-              {field("offerSalary", "Offered base ($)", "number")}
-              {field("cost", "Monthly living costs ($)", "number")}
-              {field("version", "Resume version")}
-              {field("letterVersion", "Letter version")}
-              {field("description", "Job description", "area")}
-              {field("notes", "Notes", "area")}
-              {edit.url && /^https?:\/\//.test(edit.url) && (
-                <a href={edit.url} target="_blank" rel="noreferrer">
-                  Open job posting
-                </a>
-              )}
-            </div>
-            <footer>
-              {(!demo || !edit.id) && (
+            {!edit.id && entry !== "review" && (
+              <div className="entryTabs">
                 <button
                   type="button"
-                  className="studioLink"
-                  onClick={() => {
-                    go(5);
-                    I(edit);
-                    E(null);
-                  }}
+                  aria-pressed={entry === "paste"}
+                  onClick={() => setEntry("paste")}
                 >
-                  Open Studio
+                  <ClipboardPaste />
+                  Paste job posting
                 </button>
-              )}
-              {edit.id && (
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={() =>
-                    confirm("Delete this application?") && save(edit, true)
-                  }
+                  aria-pressed={entry === "manual"}
+                  onClick={() => setEntry("manual")}
                 >
-                  Delete
+                  <PencilLine />
+                  Enter manually
                 </button>
-              )}
-              <button className="primary" disabled={busy || !!intern}>
-                {busy
-                  ? "Saving…"
-                  : edit.id
-                    ? "Save changes"
-                    : "Save application"}
-              </button>
-            </footer>
+              </div>
+            )}
+            {!edit.id && entry === "paste" ? (
+              <div className="quickEntry">
+                <label>
+                  Job posting text
+                  <textarea
+                    autoFocus
+                    value={posting}
+                    onChange={(e) => setPosting(e.target.value)}
+                    placeholder={
+                      "Paste the full listing, including the company and title.\n\nExample\nData Analyst\nAcme Corp\nChicago, IL · Hybrid\n$75,000 – $90,000 per year\nApply by May 15, 2027"
+                    }
+                  />
+                </label>
+                <small>
+                  Include the job link if available. Stride reads the text in
+                  your browser and keeps it in the job description for Studio.
+                </small>
+                <button
+                  className="primary"
+                  type="submit"
+                  disabled={!posting.trim()}
+                >
+                  Autofill & review
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="fields">
+                  {!edit.id && entry === "review" && (
+                    <div className="reviewNote">
+                      <div className="line">
+                        <b>
+                          {detected.length
+                            ? detected.length + " fields detected"
+                            : "Posting saved in this draft"}
+                        </b>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPosting(edit.description || "");
+                            setEntry("paste");
+                          }}
+                        >
+                          Edit pasted text
+                        </button>
+                      </div>
+                      <small>
+                        Check the highlighted fields and fill in any gaps. Your
+                        salary target
+                        {!detected.includes("start")
+                          ? " and target start date"
+                          : ""}{" "}
+                        {detected.includes("start") ? "is" : "are"} preset.
+                      </small>
+                    </div>
+                  )}
+                  {field("company", "Company *")}
+                  {field("title", "Position *")}
+                  {field("url", "Posting URL", "url")}
+                  {field("location", "Location")}
+                  {(intern || dup) && (
+                    <aside>
+                      {intern
+                        ? "Internship or co-op detected. Only full-time roles can be saved."
+                        : "Possible duplicate · " +
+                          dup?.company +
+                          " · " +
+                          dup?.title +
+                          " (" +
+                          dup?.status +
+                          ")"}
+                    </aside>
+                  )}
+                  {field("role", "Role category", "", roles)}
+                  {field("status", "Status", "", statuses)}
+                  {field("postedPay", "Posted pay or range")}
+                  {field("salary", "Expected salary ($/year)")}
+                  {field("start", "Start date", "date")}
+                  {field("deadline", "Application deadline", "date")}
+                  {field("applied", "Applied on", "date")}
+                  {field("contact", "Contact name")}
+                  {field("info", "Email / phone")}
+                  {field("stage", "Interview stage")}
+                  {field("follow", "Follow-up date", "date")}
+                  {field("action", "Next action")}
+                  {field("due", "Action / interview date", "date")}
+                  {field("industry", "Industry")}
+                  {field("mode", "Work mode", "", [
+                    "",
+                    "Remote",
+                    "Hybrid",
+                    "Onsite",
+                  ])}
+                  {field("priority", "Priority", "", [
+                    "",
+                    "High",
+                    "Medium",
+                    "Low",
+                  ])}
+                  {field("bookmark", "Bookmark", "", ["No", "Yes"])}
+                  {field("response", "First response", "date")}
+                  {field("last", "Last contact", "date")}
+                  {field("linkedin", "LinkedIn URL", "url")}
+                  {field("referral", "Referral", "", [
+                    "",
+                    "Requested",
+                    "Referred",
+                    "Declined",
+                  ])}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      E({
+                        ...edit,
+                        follow: new Date(
+                          Date.parse(edit.last || edit.applied || day()) +
+                            prefs.reminder * 86400000,
+                        )
+                          .toISOString()
+                          .slice(0, 10),
+                      })
+                    }
+                  >
+                    Set follow-up +{prefs.reminder} days
+                  </button>
+                  {edit.linkedin && /^https?:\/\//.test(edit.linkedin) && (
+                    <a href={edit.linkedin} target="_blank" rel="noreferrer">
+                      Open LinkedIn
+                    </a>
+                  )}
+                  {field("network", "Conversation notes", "area")}
+                  {field("offerSalary", "Offered base ($)", "number")}
+                  {field("cost", "Monthly living costs ($)", "number")}
+                  {field("version", "Resume version")}
+                  {field("letterVersion", "Letter version")}
+                  {field("description", "Job description", "area")}
+                  {field("notes", "Notes", "area")}
+                  {edit.url && /^https?:\/\//.test(edit.url) && (
+                    <a href={edit.url} target="_blank" rel="noreferrer">
+                      Open job posting
+                    </a>
+                  )}
+                </div>
+                <footer>
+                  {(!demo || !edit.id) && (
+                    <button
+                      type="button"
+                      className="studioLink"
+                      disabled={!!intern || busy}
+                      onClick={() => {
+                        go(5);
+                        I(edit);
+                        E(null);
+                      }}
+                    >
+                      Open Studio
+                    </button>
+                  )}
+                  {edit.id && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        confirm("Delete this application?") && save(edit, true)
+                      }
+                    >
+                      Delete
+                    </button>
+                  )}
+                  <button className="primary" disabled={busy || !!intern}>
+                    {busy
+                      ? "Saving…"
+                      : edit.id
+                        ? "Save changes"
+                        : "Save application"}
+                  </button>
+                </footer>
+              </>
+            )}
           </form>
         </div>
       )}

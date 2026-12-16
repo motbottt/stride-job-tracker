@@ -991,3 +991,83 @@ footer {
 .panel details button {
   margin-top: 10px;
 }
+.entryTabs {
+  display: flex;
+  gap: 5px;
+  margin: 0 22px 14px;
+  padding: 5px;
+  background: #899bad1a;
+  border-radius: 12px;
+}
+.entryTabs button {
+  flex: 1;
+  justify-content: center;
+  padding: 11px 4px;
+  border-radius: 9px;
+}
+.entryTabs button[aria-pressed="true"] {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 1px 5px #0001;
+}
+.dark .entryTabs button[aria-pressed="true"] {
+  background: #184439;
+}
+.quickEntry {
+  display: grid;
+  padding: 6px 23px 23px;
+  gap: 14px;
+  overflow: auto;
+}
+.quickEntry label {
+  font-weight: 600;
+  gap: 10px;
+}
+.quickEntry textarea {
+  height: clamp(150px, 34dvh, 340px);
+  font-weight: 400;
+  padding: 15px;
+  line-height: 1.55;
+  resize: vertical;
+}
+.quickEntry small,
+.reviewNote small {
+  line-height: 1.5;
+  margin: 0;
+}
+.quickEntry button {
+  justify-self: end;
+}
+.reviewNote {
+  grid-column: 1/-1;
+  background: #2ab28b16;
+  padding: 13px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.reviewNote .line {
+  margin-bottom: 6px;
+}
+.reviewNote button {
+  color: var(--green);
+}
+.fields .detected :is(input, select) {
+  border-color: #29a280;
+  box-shadow: inset 3px 0 #29a280;
+}
+@media (max-width: 500px) {
+  .entryTabs {
+    margin-inline: 12px;
+  }
+  .entryTabs button {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .quickEntry {
+    padding: 6px 15px 16px;
+  }
+  .quickEntry button {
+    justify-self: stretch;
+    justify-content: center;
+  }
+}
